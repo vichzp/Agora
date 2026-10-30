@@ -17,9 +17,9 @@ struct TemplateSamplingMetadata {
     std::vector<std::string> preserved_tokens;
     std::set<llama_token> preserved_token_ids;
     common_chat_format format = COMMON_CHAT_FORMAT_CONTENT_ONLY;
-    // Filled natively from ChatHandle::last_parser; the PEG arena is not serializable and no
-    // longer travels through the Java template result.
-    common_peg_arena parser;
+    // Key into ChatHandle's template cache: the PEG arena is not serializable, so the Java
+    // template result carries this key (see ChatHandle::store_parser).
+    std::string parser;
 };
 
 bool read_template_metadata(
