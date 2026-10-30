@@ -36,8 +36,11 @@ android {
         applicationId = "com.newoether.agora"
         minSdk = 26
         targetSdk = 36
-        versionCode = 36
+        versionCode = 48
         versionName = "2.3.3"
+        // VxNet fork: installs beside upstream Agora under its own package and key
+        applicationIdSuffix = ".vx"
+        versionNameSuffix = "-vx1"
 
 
         ndk {
@@ -120,10 +123,11 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            // sherpa-onnx-static-link-onnxruntime-2.0.3 statically links ORT on arm64-v8a/x86_64/armeabi-v7a,
-            // but still ships a stray x86 libonnxruntime.so that collides with onnxruntime-android during merge.
-            // Agora only packages arm64-v8a (release) and x86_64 (debug).
-            excludes += "lib/x86/libonnxruntime.so"
+        versionCode = 48
+        versionName = "2.3.3"
+        // VxNet fork: installs beside upstream Agora under its own package and key
+        applicationIdSuffix = ".vx"
+        versionNameSuffix = "-vx1"
         }
         resources {
             // bcprov, bcutil and bcpkix each ship the same BouncyCastle (MIT) license text.
