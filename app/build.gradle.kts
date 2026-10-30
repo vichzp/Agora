@@ -36,8 +36,11 @@ android {
         applicationId = "com.newoether.agora"
         minSdk = 26
         targetSdk = 36
-        versionCode = 43
+        versionCode = 50
         versionName = "2.4.1"
+        // VxNet fork: installs beside upstream Agora under its own package and key
+        applicationIdSuffix = ".vx"
+        versionNameSuffix = "-vx1"
 
 
         ndk {
@@ -126,6 +129,8 @@ android {
             // source-built AAR from .github/build-sherpa-aar.sh contains no libonnxruntime.so).
             // Agora only packages arm64-v8a (release) and x86_64 (debug).
             excludes += "lib/x86/libonnxruntime.so"
+            // Link-time stand-in for the phone's OpenCL driver; the vendor library is used instead.
+            excludes += "**/libOpenCL.so"
         }
         resources {
             // bcprov, bcutil and bcpkix each ship the same BouncyCastle (MIT) license text.
