@@ -1,6 +1,7 @@
 #pragma once
 
 #include "llama_chat_callbacks.h"
+#include "llama_chat_handle.h"
 #include "llama_chat_template.h"
 #include "nlohmann/json.hpp"
 
@@ -13,10 +14,10 @@ struct NativeChatParser {
     common_chat_input pending;
     std::string initialization_error;
 
-    NativeChatParser(const TemplateSamplingMetadata & metadata, const llama_vocab * vocab) {
+    NativeChatParser(const TemplateSamplingMetadata & metadata, ChatHandle & handle) {
         params.format = metadata.format;
         if (!metadata.generation_prompt.empty()) {
-            params.generation_prompt = common_chat_input_tokenize(vocab, metadata.generation_prompt);
+            params.generation_prompt = common_chat_input_tokenize(handle.vocab, metadata.generation_prompt);
         }
         // Tool-call parsing is no longer a flag: the parser arena from template application
         // carries the tool rules, and the format selects the dialect.
@@ -26,7 +27,12 @@ struct NativeChatParser {
             }
             return;
         }
-        params.parser = metadata.parser;
+        ChatHandle::CachedTemplate cached;
+        if (!handle.find_template(metadata.parser, cached)) {
+            initialization_error = "Chat template parser has expired; apply the template again";
+            return;
+        }
+        if (cached.parser) params.parser = *cached.parser;
     }
 
     bool update(

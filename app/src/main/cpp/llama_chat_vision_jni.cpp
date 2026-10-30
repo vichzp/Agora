@@ -126,10 +126,6 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerateWithImages(
     if (!read_template_metadata(env, template_result, metadata)) {
         return report_error(env, callback, callbacks, "Unable to read chat template", 0, 0);
     }
-    {
-        std::lock_guard<std::mutex> guard(handle->parser_mutex);
-        metadata.parser = handle->last_parser;
-    }
     const std::string & prompt_text = metadata.prompt;
     if (prompt_text.empty()) {
         return report_error(env, callback, callbacks, "Prompt is empty", 0, 0);
@@ -274,7 +270,7 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerateWithImages(
     int32_t callback_tokens = 0;
     std::string utf8_pending;
     std::string callback_buffer;
-    NativeChatParser parser(metadata, handle->vocab);
+    NativeChatParser parser(metadata, *handle);
     const char * stop_reason = nullptr;
     std::string failure;
     bool consumer_closed = false;
