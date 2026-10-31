@@ -41,6 +41,9 @@ internal fun MessageInfoDialog(
         modelDisplayName(modelName, modelAliases, customProviders, showProviderName)
     } else stringResource(R.string.unknown)
     val tokenUsage = tokenUsagePresentation(message.tokenUsage)
+    val localRun = remember(message.id) {
+        com.newoether.agora.data.LocalRunStatsStore.get(message.id)
+    }
     val inputTokens = when {
         tokenUsage.input == null -> "—"
         tokenUsage.cachedInput != null -> stringResource(
@@ -66,6 +69,7 @@ internal fun MessageInfoDialog(
                 add(stringResource(R.string.input_tokens_with_label, inputTokens))
                 add(stringResource(R.string.output_tokens_with_label, outputTokens))
                 add(stringResource(R.string.generation_speed_with_label, generationSpeed))
+                localRun?.let { addAll(localRunLines(it)) }
             }
         },
         onDismiss = onDismiss,
@@ -174,3 +178,26 @@ internal fun MessageDeleteDialog(
 }
 
 private fun String?.suffix(): String = this?.let { "\n\n$it" }.orEmpty()
+
+/** On-device run details for the info lines: prompt processing, time to first token, backend. */
+@Composable
+private fun localRunLines(run: com.newoether.agora.data.LocalRunStats): List<String> {
+    val promptSpeed = run.promptTokensPerSecond?.let {
+        String.format(Locale.getDefault(), "%.0f token/s", it)
+    } ?: "—"
+    val promptSeconds = String.format(Locale.getDefault(), "%.1f", run.promptMs / 1000.0)
+    return buildList {
+        add(stringResource(R.string.local_prompt_processing_with_label, run.promptProcessedTokens, promptSeconds, promptSpeed))
+        run.firstTokenMs?.let { ms ->
+            add(stringResource(R.string.local_first_token_with_label, String.format(Locale.getDefault(), "%.1f", ms / 1000.0)))
+        }
+        add(stringResource(R.string.local_backend_with_label, localBackendLabel(run.backend)))
+    }
+}
+
+/** "GPUOpenCL" → "GPU (OpenCL)"; CPU reasons ("CPU: weights unsupported on GPU") pass through. */
+internal fun localBackendLabel(backend: String): String = when {
+    backend.startsWith("CPU") -> backend
+    backend.startsWith("GPU") && backend.length > 3 -> "GPU (${backend.removePrefix("GPU")})"
+    else -> backend
+}

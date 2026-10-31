@@ -243,6 +243,8 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerateWithImages(
     ).count();
     LOGD("Multimodal prefill: input_tokens=%lld, images=%d, duration_ms=%lld",
          (long long)n_past, n_images, (long long)prefill_ms);
+    report_prefill(env, callback, callbacks, handle->backend, 0,
+                   static_cast<int32_t>(n_past), (long long)prefill_ms);
 
     // --- Generation loop (same as text-only path) ---
     std::string sampler_error;
