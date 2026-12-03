@@ -6,6 +6,7 @@ import com.newoether.agora.util.DebugLog
 import com.newoether.agora.api.LlmProvider
 import com.newoether.agora.api.StreamEvent
 import com.newoether.agora.data.CustomProviderConfig
+import com.newoether.agora.data.LocalRunStatsStore
 import com.newoether.agora.data.MemoryManager
 import com.newoether.agora.data.SkillManager
 import com.newoether.agora.data.replaceCustomProviderIdsForDisplay
@@ -173,9 +174,7 @@ class GenerationManager(
         var endedAtGuidanceBoundary = false
         var endedForFollowUp = false
         var followUpParentMessageId: String? = null
-        val output = GenerationOutputAccumulator(toolExecutor, config.providerName) {
-            com.newoether.agora.data.LocalRunStatsStore.record(modelMessageId, it)
-        }
+        val output = GenerationOutputAccumulator(toolExecutor, config.providerName) { LocalRunStatsStore.record(modelMessageId, it) }
         var parentId: String? = null
         var modelRunSequence = -1L
         var toolPath = emptyList<ChatMessage>()
