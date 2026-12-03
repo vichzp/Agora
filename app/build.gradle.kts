@@ -123,11 +123,12 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-        versionCode = 48
-        versionName = "2.3.3"
-        // VxNet fork: installs beside upstream Agora under its own package and key
-        applicationIdSuffix = ".vx"
-        versionNameSuffix = "-vx1"
+            // sherpa-onnx-static-link-onnxruntime-2.0.3 statically links ORT on arm64-v8a/x86_64/armeabi-v7a,
+            // but still ships a stray x86 libonnxruntime.so that collides with onnxruntime-android during merge.
+            // Agora only packages arm64-v8a (release) and x86_64 (debug).
+            excludes += "lib/x86/libonnxruntime.so"
+            // Link-time stand-in for the phone's OpenCL driver; the vendor library is used instead.
+            excludes += "**/libOpenCL.so"
         }
         resources {
             // bcprov, bcutil and bcpkix each ship the same BouncyCastle (MIT) license text.
