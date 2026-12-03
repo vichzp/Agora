@@ -76,22 +76,22 @@ static ggml_backend_dev_t find_accelerator(const std::string & name) {
 }
 
 // Why the OpenCL GPU should not run this model, or empty when it should. Measured on Adreno 825
-// (Snapdragon 8s Gen 4): dense Q4_0/Q4_K models process prompts 2.5-3x faster on the GPU with
-// generation within about 10%; mixture-of-experts models generate 1.4-2.7x slower there in every
-// format tried; IQ quants lack fast GPU kernels (IQ4_XS has none: every layer falls back with
-// copies). Allows a few odd tensors, since some mixes keep single tensors at another type.
+// (Snapdragon 8s Gen 4) with llama.cpp b11976: dense Q4_0/Q4_K models process prompts 2.5-3x
+// faster on the GPU with generation within about 10%. IQ quants lack fast GPU kernels (IQ4_XS has
+// none: every layer falls back with copies). Mixture-of-experts models went to the CPU until
+// llama.cpp added coopmat MoE kernels (Q4_0/Q4_1/Q4_K/Q5_x/Q6_K/MXFP4, b12826); they now follow
+// the same weight-type rule. Allows a few odd tensors, since some mixes keep single tensors at
+// another type.
 static std::string opencl_skip_reason(const char * path) {
     gguf_init_params params{/*no_alloc =*/ true, /*ctx =*/ nullptr};
     gguf_context * gguf = gguf_init_from_file(path, params);
     if (!gguf) return "model unreadable";
     int64_t weights = 0;
     int64_t unsupported = 0;
-    bool experts = false;
     for (int64_t i = 0; i < gguf_get_n_tensors(gguf); ++i) {
         const std::string name = gguf_get_tensor_name(gguf, i);
         if (name.rfind("blk.", 0) != 0 || name.size() < 7 ||
             name.compare(name.size() - 7, 7, ".weight") != 0) continue;
-        if (name.find("_exps.") != std::string::npos) experts = true;
         const ggml_type type = gguf_get_tensor_type(gguf, i);
         if (type == GGML_TYPE_F32) continue;  // norms and other small vectors
         ++weights;
@@ -106,7 +106,6 @@ static std::string opencl_skip_reason(const char * path) {
         }
     }
     gguf_free(gguf);
-    if (experts) return "mixture-of-experts runs faster on CPU";
     if (weights == 0 || unsupported * 10 > weights) return "weights unsupported on GPU";
     return {};
 }
