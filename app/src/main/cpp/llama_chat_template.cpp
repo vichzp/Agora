@@ -253,6 +253,10 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatApplyTemplate(
     if (effort == "low" || effort == "medium" || effort == "high" || effort == "xhigh" || effort == "off") {
         inputs.chat_template_kwargs["reasoning_effort"] = '"' + effort + '"';
     }
+    // Separate reasoning from the answer; with NONE it stays in the content. Each template
+    // handler supplies its own markers (<think>, Gemma 4's <|channel>thought, ...); any value
+    // other than NONE only switches extraction on, and AUTO is the one llama.cpp recommends.
+    inputs.reasoning_format = COMMON_REASONING_FORMAT_AUTO;
     inputs.tool_choice = COMMON_CHAT_TOOL_CHOICE_AUTO;
     inputs.parallel_tool_calls = true;
     inputs.use_jinja = true;
