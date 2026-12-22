@@ -192,6 +192,16 @@ private fun localRunLines(run: com.newoether.agora.data.LocalRunStats): List<Str
             add(stringResource(R.string.local_first_token_with_label, String.format(Locale.getDefault(), "%.1f", ms / 1000.0)))
         }
         add(stringResource(R.string.local_backend_with_label, localBackendLabel(run.backend)))
+        val draft = run.draft
+        when {
+            draft == null -> Unit
+            draft.startsWith("off: ") ->
+                add(stringResource(R.string.local_draft_off_with_label, draft.removePrefix("off: ")))
+            else -> run.tokensPerDraftPass?.let { perPass ->
+                add(stringResource(R.string.local_draft_with_label, draft,
+                    String.format(Locale.getDefault(), "%.2f", perPass)))
+            }
+        }
     }
 }
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_draft_model_title">Entwurfsmodell</string>
+    <string name="local_draft_model_desc">Optional: Entwurfs-GGUF importieren (DFlash, MTP oder ein kleines Modell mit gleichem Vokabular), um Textantworten zu beschleunigen</string>
+    <string name="local_draft_model_enabled">Spekulatives Dekodieren verfügbar</string>
+    <string name="local_speculative_title">Spekulatives Dekodieren</string>
+    <string name="local_speculative_desc">Entwurfsmodell für Textantworten nutzen. Ausschalten, um die Geschwindigkeit zu vergleichen oder Speicher zu sparen</string>
+    <string name="local_draft_with_label">Entwurf: %1$s, %2$s Token pro Durchlauf</string>
+    <string name="local_draft_off_with_label">Entwurf: aus (%1$s)</string>
+</resources>

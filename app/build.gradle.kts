@@ -36,11 +36,11 @@ android {
         applicationId = "com.newoether.agora"
         minSdk = 26
         targetSdk = 36
-        versionCode = 50
+        versionCode = 51
         versionName = "2.4.1"
         // VxNet fork: installs beside upstream Agora under its own package and key
         applicationIdSuffix = ".vx"
-        versionNameSuffix = "-vx1"
+        versionNameSuffix = "-vx2"
 
 
         ndk {

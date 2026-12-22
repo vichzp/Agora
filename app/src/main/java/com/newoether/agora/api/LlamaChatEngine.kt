@@ -42,6 +42,12 @@ internal sealed interface LlamaGenerationEvent {
         val processedTokens: Int,
         val prefillMs: Long,
     ) : LlamaGenerationEvent
+    data class Draft(
+        val label: String,
+        val passes: Int,
+        val drafted: Int,
+        val accepted: Int,
+    ) : LlamaGenerationEvent
     data class Completed(
         val reason: LlamaGenerationStopReason,
         val inputTokenCount: Int,
@@ -63,6 +69,7 @@ interface NativeChatCallback {
     fun onDone(reason: String, inputTokenCount: Int, outputTokenCount: Int)
     fun onError(message: String, inputTokenCount: Int, outputTokenCount: Int)
     fun onPrefill(backend: String, cachedTokens: Int, processedTokens: Int, prefillMs: Long)
+    fun onDraft(label: String, passes: Int, drafted: Int, accepted: Int)
 }
 
 class ChatTemplateToolCall(
@@ -128,6 +135,8 @@ class LlamaChatEngine(
 ) : Closeable {
     companion object {
         private const val TAG = "LlamaChatEngine"
+        // Longest draft per target pass. On the Snapdragon 8s Gen 4, 3 beat longer drafts.
+        private const val DRAFT_MAX_TOKENS = 3
 
         init {
             System.loadLibrary("c++_shared")
@@ -151,6 +160,8 @@ class LlamaChatEngine(
     private var nativeHandle: Long = 0
     @Volatile
     private var loadedMmprojPath: String? = null
+    @Volatile
+    private var loadedDraftPath: String? = null
     private val lock = ReentrantReadWriteLock()
 
     private external fun nativeChatLoadModel(path: String, nCtx: Int, nThreads: Int, kvCacheType: String): Long
@@ -162,6 +173,8 @@ class LlamaChatEngine(
     private external fun nativeChatLoadMmproj(handle: Long, mmprojPath: String): Boolean
     private external fun nativeChatUnloadMmproj(handle: Long)
     private external fun nativeChatHasMmproj(handle: Long): Boolean
+    private external fun nativeChatLoadDraft(handle: Long, draftPath: String, nMax: Int): String?
+    private external fun nativeChatUnloadDraft(handle: Long)
     private external fun nativeChatGenerateWithImages(
         handle: Long, template: LlamaChatTemplateResult, imagePaths: Array<String>,
         temperature: Float, topP: Float, frequencyPenalty: Float, presencePenalty: Float,
@@ -320,6 +333,11 @@ class LlamaChatEngine(
                 )
             }
 
+            override fun onDraft(label: String, passes: Int, drafted: Int, accepted: Int) {
+                if (terminalSignalled.get()) return
+                trySendBlocking(LlamaGenerationEvent.Draft(label, passes, drafted, accepted))
+            }
+
             override fun onToolCallsComplete(): Boolean {
                 if (terminalSignalled.get()) return false
                 if (toolCalls.isEmpty()) return true
@@ -415,6 +433,36 @@ class LlamaChatEngine(
         }
     }
 
+    /**
+     * Pairs a drafter GGUF with the loaded model for speculative decoding of text replies.
+     * Returns null when it is attached (or already was), else why it was refused; the model
+     * keeps working without it. Attaching remakes the context, so its prompt cache starts over.
+     */
+    fun loadDraft(draftPath: String): String? {
+        if (!File(draftPath).exists()) return "drafter file missing"
+        lock.writeLock().lock()
+        try {
+            if (nativeHandle == 0L) return "model not loaded"
+            if (loadedDraftPath == draftPath) return null
+            val error = nativeChatLoadDraft(nativeHandle, draftPath, DRAFT_MAX_TOKENS)
+            loadedDraftPath = if (error == null) draftPath else null
+            if (error != null) DebugLog.e(TAG, "Drafter refused: $error")
+            return error
+        } finally {
+            lock.writeLock().unlock()
+        }
+    }
+
+    fun unloadDraft() {
+        lock.writeLock().lock()
+        try {
+            if (nativeHandle != 0L && loadedDraftPath != null) nativeChatUnloadDraft(nativeHandle)
+            loadedDraftPath = null
+        } finally {
+            lock.writeLock().unlock()
+        }
+    }
+
     fun hasMmproj(): Boolean {
         lock.readLock().lock()
         try {
@@ -504,6 +552,11 @@ class LlamaChatEngine(
                 trySendBlocking(
                     LlamaGenerationEvent.Prefill(backend, cachedTokens, processedTokens, prefillMs)
                 )
+            }
+
+            override fun onDraft(label: String, passes: Int, drafted: Int, accepted: Int) {
+                if (terminalSignalled.get()) return
+                trySendBlocking(LlamaGenerationEvent.Draft(label, passes, drafted, accepted))
             }
 
             override fun onToolCallsComplete(): Boolean {
@@ -605,6 +658,7 @@ class LlamaChatEngine(
                 nativeChatFreeModel(nativeHandle)
                 nativeHandle = 0L
                 loadedMmprojPath = null
+                loadedDraftPath = null
                 DebugLog.d(TAG, "Model closed")
             }
         } finally {

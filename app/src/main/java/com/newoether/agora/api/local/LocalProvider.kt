@@ -76,6 +76,8 @@ class LocalProvider(
         val requestStartedNanos = System.nanoTime()
         var firstTokenMs: Long? = null
         var prefill: LlamaGenerationEvent.Prefill? = null
+        var draft: LlamaGenerationEvent.Draft? = null
+        var draftRefused: String? = null
         fun markFirstToken() {
             if (firstTokenMs == null) firstTokenMs = (System.nanoTime() - requestStartedNanos) / 1_000_000L
         }
@@ -132,6 +134,12 @@ class LocalProvider(
             }
         } else if (modelConfig.mmprojPath.isBlank()) {
             engine.unloadMmproj()
+        }
+        // Speculative decoding covers text replies; image requests run the plain loop either way.
+        if (modelConfig.draftModelPath.isNotBlank() && modelConfig.speculativeDecoding) {
+            draftRefused = engine.loadDraft(modelConfig.draftModelPath)
+        } else {
+            engine.unloadDraft()
         }
 
         // Template ownership stays with the model. A generic fallback can silently apply the
@@ -256,6 +264,7 @@ class LocalProvider(
                             }
                         }
                         is LlamaGenerationEvent.Prefill -> prefill = event
+                        is LlamaGenerationEvent.Draft -> draft = event
                         is LlamaGenerationEvent.ToolCallUpdate -> {
                             markFirstToken()
                             val call = event.call
@@ -346,6 +355,10 @@ class LocalProvider(
                     promptCachedTokens = runPrefill.cachedTokens.coerceAtLeast(0),
                     promptMs = runPrefill.prefillMs.coerceAtLeast(0),
                     firstTokenMs = firstTokenMs,
+                    draft = draft?.label ?: draftRefused?.let { "off: $it" },
+                    draftPasses = draft?.passes ?: 0,
+                    draftedTokens = draft?.drafted ?: 0,
+                    acceptedTokens = draft?.accepted ?: 0,
                 )
             )
         }

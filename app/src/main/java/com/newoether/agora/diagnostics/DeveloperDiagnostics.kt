@@ -226,6 +226,10 @@ object DeveloperDiagnostics {
                 "promptCachedTokens" to promptCachedTokens.toString(),
                 "promptMs" to promptMs.toString(),
                 "firstTokenMs" to (firstTokenMs?.toString() ?: ""),
+                "draft" to (draft ?: ""),
+                "draftPasses" to draftPasses.toString(),
+                "draftedTokens" to draftedTokens.toString(),
+                "acceptedTokens" to acceptedTokens.toString(),
             ),
         )
         is StreamEvent.UsageUpdate -> ParsedEventDetails(

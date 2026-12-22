@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_draft_model_title">Mô hình nháp</string>
+    <string name="local_draft_model_desc">Tùy chọn: nhập GGUF nháp (DFlash, MTP hoặc mô hình nhỏ cùng bộ từ vựng) để tăng tốc câu trả lời văn bản</string>
+    <string name="local_draft_model_enabled">Có thể dùng giải mã suy đoán</string>
+    <string name="local_speculative_title">Giải mã suy đoán</string>
+    <string name="local_speculative_desc">Dùng mô hình nháp cho câu trả lời văn bản. Tắt để so sánh tốc độ hoặc tiết kiệm bộ nhớ</string>
+    <string name="local_draft_with_label">Bản nháp: %1$s, %2$s token mỗi lượt</string>
+    <string name="local_draft_off_with_label">Bản nháp: tắt (%1$s)</string>
+</resources>

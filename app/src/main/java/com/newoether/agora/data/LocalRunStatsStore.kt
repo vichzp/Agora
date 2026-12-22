@@ -15,7 +15,15 @@ data class LocalRunStats(
     val promptCachedTokens: Int = 0,
     val promptMs: Long = 0,
     val firstTokenMs: Long? = null,
+    val draft: String? = null,
+    val draftPasses: Int = 0,
+    val draftedTokens: Int = 0,
+    val acceptedTokens: Int = 0,
 ) {
+    /** Tokens each target pass produced; 1.0 is plain decoding. */
+    val tokensPerDraftPass: Double?
+        get() = if (draftPasses > 0) (acceptedTokens + draftPasses).toDouble() / draftPasses else null
+
     val promptTokensPerSecond: Double?
         get() = if (promptMs > 0 && promptProcessedTokens > 0) {
             promptProcessedTokens * 1000.0 / promptMs
@@ -29,6 +37,10 @@ data class LocalRunStats(
         promptCachedTokens = promptCachedTokens + next.promptCachedTokens,
         promptMs = promptMs + next.promptMs,
         firstTokenMs = firstTokenMs ?: next.firstTokenMs,
+        draft = next.draft ?: draft,
+        draftPasses = draftPasses + next.draftPasses,
+        draftedTokens = draftedTokens + next.draftedTokens,
+        acceptedTokens = acceptedTokens + next.acceptedTokens,
     )
 }
 
@@ -64,6 +76,10 @@ object LocalRunStatsStore {
             promptCachedTokens = event.promptCachedTokens,
             promptMs = event.promptMs,
             firstTokenMs = event.firstTokenMs,
+            draft = event.draft,
+            draftPasses = event.draftPasses,
+            draftedTokens = event.draftedTokens,
+            acceptedTokens = event.acceptedTokens,
         ),
     )
 

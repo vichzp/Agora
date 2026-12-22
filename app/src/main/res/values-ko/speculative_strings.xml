@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_draft_model_title">초안 모델</string>
+    <string name="local_draft_model_desc">선택 사항: 텍스트 응답 속도를 높이는 초안 GGUF(DFlash, MTP 또는 같은 어휘의 작은 모델)를 가져옵니다</string>
+    <string name="local_draft_model_enabled">추측 디코딩 사용 가능</string>
+    <string name="local_speculative_title">추측 디코딩</string>
+    <string name="local_speculative_desc">텍스트 응답에 초안 모델을 사용합니다. 속도를 비교하거나 메모리를 아끼려면 끄세요</string>
+    <string name="local_draft_with_label">초안: %1$s, 패스당 %2$s 토큰</string>
+    <string name="local_draft_off_with_label">초안: 꺼짐(%1$s)</string>
+</resources>

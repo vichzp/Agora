@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_draft_model_title">Modelo borrador</string>
+    <string name="local_draft_model_desc">Opcional: importa un GGUF borrador (DFlash, MTP o un modelo pequeño con el mismo vocabulario) para acelerar las respuestas de texto</string>
+    <string name="local_draft_model_enabled">Decodificación especulativa disponible</string>
+    <string name="local_speculative_title">Decodificación especulativa</string>
+    <string name="local_speculative_desc">Usa el modelo borrador en las respuestas de texto. Desactívalo para comparar la velocidad o ahorrar memoria</string>
+    <string name="local_draft_with_label">Borrador: %1$s, %2$s tokens por pasada</string>
+    <string name="local_draft_off_with_label">Borrador: desactivado (%1$s)</string>
+</resources>

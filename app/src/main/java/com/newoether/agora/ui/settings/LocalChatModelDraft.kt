@@ -7,6 +7,8 @@ internal data class LocalChatModelDraft(
     val alias: String = "",
     val modelPath: String = "",
     val projectorPath: String = "",
+    val draftModelPath: String = "",
+    val speculativeDecoding: Boolean = true,
     val nCtx: String = "8192",
     // Gemma-family instruct models are post-trained for temp 1.0 / top_p 0.95; the sampler chain
     // keeps min_p 0.05 as tail cutoff in place of the card's top_k 64.
@@ -38,6 +40,8 @@ internal data class LocalChatModelDraft(
             alias = alias.ifBlank { id },
             localFilePath = modelPath,
             mmprojPath = projectorPath,
+            draftModelPath = draftModelPath,
+            speculativeDecoding = speculativeDecoding,
             nCtx = nCtx.toInt(),
             temperature = temperature.toFloat(),
             topP = topP.toFloat(),
@@ -52,6 +56,8 @@ internal data class LocalChatModelDraft(
                 alias = it.alias,
                 modelPath = it.localFilePath,
                 projectorPath = it.mmprojPath,
+                draftModelPath = it.draftModelPath,
+                speculativeDecoding = it.speculativeDecoding,
                 nCtx = it.nCtx.toString(),
                 temperature = it.temperature.toString(),
                 topP = it.topP.toString(),

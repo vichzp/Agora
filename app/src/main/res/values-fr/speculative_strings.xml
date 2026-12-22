@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_draft_model_title">Modèle brouillon</string>
+    <string name="local_draft_model_desc">Facultatif : importez un GGUF brouillon (DFlash, MTP ou un petit modèle au même vocabulaire) pour accélérer les réponses texte</string>
+    <string name="local_draft_model_enabled">Décodage spéculatif disponible</string>
+    <string name="local_speculative_title">Décodage spéculatif</string>
+    <string name="local_speculative_desc">Utiliser le modèle brouillon pour les réponses texte. Désactivez pour comparer la vitesse ou économiser la mémoire</string>
+    <string name="local_draft_with_label">Brouillon : %1$s, %2$s jetons par passe</string>
+    <string name="local_draft_off_with_label">Brouillon : désactivé (%1$s)</string>
+</resources>

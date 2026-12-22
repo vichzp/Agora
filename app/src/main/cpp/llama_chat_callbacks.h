@@ -18,6 +18,7 @@ struct NativeChatCallbacks {
     jmethodID on_done = nullptr;
     jmethodID on_error = nullptr;
     jmethodID on_prefill = nullptr;  // optional: run details for the message info card
+    jmethodID on_draft = nullptr;    // optional: speculative decoding counts for the info card
 };
 
 size_t utf8_complete_prefix_len(const std::string & text);
@@ -44,6 +45,17 @@ void report_prefill(
     int32_t cached_tokens,
     int32_t processed_tokens,
     long long prefill_ms
+);
+
+// Drafter label, target passes and drafted/accepted token counts of one request.
+void report_draft(
+    JNIEnv * env,
+    jobject callback,
+    NativeChatCallbacks & methods,
+    const std::string & label,
+    int32_t passes,
+    int32_t drafted,
+    int32_t accepted
 );
 
 jint report_done(

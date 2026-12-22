@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_draft_model_title">نموذج المسودة</string>
+    <string name="local_draft_model_desc">اختياري: استورد ملف GGUF لنموذج مسودة (DFlash أو MTP أو نموذج صغير بالمفردات نفسها) لتسريع الردود النصية</string>
+    <string name="local_draft_model_enabled">فك الترميز التخميني متاح</string>
+    <string name="local_speculative_title">فك الترميز التخميني</string>
+    <string name="local_speculative_desc">استخدم نموذج المسودة للردود النصية. أوقفه لمقارنة السرعة أو لتوفير الذاكرة</string>
+    <string name="local_draft_with_label">نموذج المسودة: %1$s، %2$s رمز لكل تمريرة</string>
+    <string name="local_draft_off_with_label">نموذج المسودة: متوقف (%1$s)</string>
+</resources>

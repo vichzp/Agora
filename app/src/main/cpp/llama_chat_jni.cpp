@@ -21,6 +21,7 @@
 #include "llama_chat_handle.h"
 #include "llama_chat_log.h"
 #include "llama_chat_parser.h"
+#include "llama_chat_speculative.h"
 #include "llama_chat_template.h"
 
 using agora::chat::ChatHandle;
@@ -193,6 +194,8 @@ static ChatHandle * load_chat_handle(
     }
 
     handle->kv_type = ggml_type_name(ctx_params.type_k);
+    handle->ctx_params = ctx_params;
+    handle->device = accelerator;
     llama_set_abort_callback(handle->ctx, abort_callback, handle);
 
     const auto load_finished = std::chrono::steady_clock::now();
@@ -330,6 +333,10 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
 
     int32_t cached_tokens = static_cast<int32_t>(prepare_text_cache(handle, tokens));
     PromptCachePlan cache_plan = restore_prompt_cache(handle, metadata.parser, tokens, cached_tokens);
+    // With a drafter the last prompt token goes into the first verification batch instead.
+    const bool speculative = handle->speculation != nullptr;
+    const int32_t prefill_end = speculative ? n_tokens - 1 : n_tokens;
+    agora::chat::begin_speculative(handle, tokens, cached_tokens);
     const int32_t n_batch = static_cast<int32_t>(llama_n_batch(handle->ctx));
     int32_t input_tokens = cached_tokens;
     const auto prefill_started = std::chrono::steady_clock::now();
@@ -339,8 +346,9 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
             common_sampler_free(smpl);
             return report_done(env, callback, callbacks, "cancelled", input_tokens, 0);
         }
+        if (off >= prefill_end) break;
         const int32_t chunk = std::min(
-            n_batch, prompt_cache_segment_end(cache_plan, off, n_tokens) - off
+            n_batch, prompt_cache_segment_end(cache_plan, off, prefill_end) - off
         );
         llama_batch batch = llama_batch_get_one(tokens.data() + off, chunk);
         const int32_t decode_result = llama_decode(handle->ctx, batch);
@@ -363,6 +371,7 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
         handle->decoded_tokens.insert(
             handle->decoded_tokens.end(), tokens.begin() + off, tokens.begin() + off + chunk
         );
+        if (speculative) agora::chat::feed_draft(handle, tokens, off, chunk);
         input_tokens += chunk;
         off += chunk;
         record_prompt_cache(handle, cache_plan, tokens, off);
@@ -379,7 +388,9 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
 
     const int32_t context_after_prefill =
         llama_memory_seq_pos_max(llama_get_memory(handle->ctx), 0) + 1;
-    const int32_t remaining_context = std::max(0, n_ctx - context_after_prefill);
+    // The held-back last prompt token still needs its position.
+    const int32_t remaining_context =
+        std::max(0, n_ctx - context_after_prefill - (speculative ? 1 : 0));
     const int32_t generation_limit = std::min(max_tokens, remaining_context);
     const bool context_limited = generation_limit < max_tokens;
 
@@ -392,6 +403,44 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
     std::string failure;
     bool consumer_closed = false;
     const auto decode_started = std::chrono::steady_clock::now();
+    agora::chat::SpeculativeRun speculative_run;
+    if (speculative) {
+        // Same streaming as the loop below, one accepted token at a time.
+        const auto emit = [&](llama_token token, const std::string & piece) -> bool {
+            parser.pending.append(piece, token);
+            utf8_pending.append(piece);
+            const size_t complete_len = utf8_complete_prefix_len(utf8_pending);
+            if (complete_len > 0) {
+                callback_buffer.append(utf8_pending.data(), complete_len);
+                utf8_pending.erase(0, complete_len);
+            }
+            callback_tokens++;
+            while (!callback_buffer.empty() &&
+                   (callback_tokens >= CALLBACK_TOKEN_BATCH ||
+                    callback_buffer.size() >= CALLBACK_BYTE_BATCH)) {
+                size_t emit_len = std::min(callback_buffer.size(), CALLBACK_BYTE_BATCH);
+                while (emit_len < callback_buffer.size() && emit_len > 0 &&
+                       (static_cast<unsigned char>(callback_buffer[emit_len]) & 0xC0) == 0x80) {
+                    emit_len--;
+                }
+                if (!parser.update(env, callback, callbacks, callback_buffer.data(), emit_len, true, failure)) {
+                    if (failure.empty()) failure = "Stream consumer closed";
+                    consumer_closed = true;
+                    return false;
+                }
+                callback_buffer.erase(0, emit_len);
+                callback_tokens = 0;
+            }
+            return true;
+        };
+        agora::chat::generate_speculative(
+            handle, smpl, metadata, tokens, generation_limit, temperature, emit, speculative_run
+        );
+        generated = speculative_run.generated;
+        stop_reason = speculative_run.stop_reason;
+        if (failure.empty()) failure = speculative_run.failure;
+        goto generation_finished;  // skips the plain loop
+    }
     while (generated < generation_limit) {
         if (handle->cancelled.load(std::memory_order_relaxed)) {
             LOGD("Generation cancelled at %d tokens", generated);
@@ -466,6 +515,7 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
         }
         if (consumer_closed) break;
     }
+generation_finished:
 
     if (failure.empty() && !stop_reason) {
         stop_reason = context_limited ? "context_full" : "max_tokens";
@@ -503,6 +553,12 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatGenerate(
          failure.empty() ? stop_reason : "error");
     LOGD("Text request: input_tokens=%d, output_tokens=%d, total_ms=%lld",
          input_tokens, generated, (long long)request_ms);
+    if (speculative) {
+        const auto & stats = speculative_run.stats;
+        LOGD("Draft: passes=%d, drafted=%d, accepted=%d", stats.passes, stats.drafted, stats.accepted);
+        agora::chat::report_draft(env, callback, callbacks, handle->speculation->label,
+                                  stats.passes, stats.drafted, stats.accepted);
+    }
     common_sampler_free(smpl);
     if (!failure.empty()) {
         return report_error(
@@ -545,6 +601,7 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatFreeModel(
     if (!handle_ptr) return;
     ChatHandle * handle = reinterpret_cast<ChatHandle *>(handle_ptr);
 
+    agora::chat::detach_draft(handle, false);
     if (handle->mtmd_ctx) mtmd_free(handle->mtmd_ctx);
     handle->chat_templates.reset();
     if (handle->ctx)   llama_free(handle->ctx);
@@ -552,6 +609,28 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatFreeModel(
 
     LOGD("Chat model freed");
     delete handle;
+}
+
+// Pairs a drafter GGUF with the loaded model for speculative decoding. Returns null on success,
+// or why the drafter was refused (the model then runs without it).
+JNIEXPORT jstring JNICALL
+Java_com_newoether_agora_api_LlamaChatEngine_nativeChatLoadDraft(
+    JNIEnv * env, jclass /*clazz*/, jlong handle_ptr, jstring path, jint n_max) {
+
+    if (!handle_ptr) return env->NewStringUTF("no model");
+    ChatHandle * handle = reinterpret_cast<ChatHandle *>(handle_ptr);
+    std::string path_str;
+    if (!read_java_path(env, path, path_str)) return env->NewStringUTF("bad path");
+    const std::string error = agora::chat::attach_draft(handle, path_str, n_max);
+    return error.empty() ? nullptr : env->NewStringUTF(error.c_str());
+}
+
+JNIEXPORT void JNICALL
+Java_com_newoether_agora_api_LlamaChatEngine_nativeChatUnloadDraft(
+    JNIEnv * /*env*/, jclass /*clazz*/, jlong handle_ptr) {
+
+    if (!handle_ptr) return;
+    agora::chat::detach_draft(reinterpret_cast<ChatHandle *>(handle_ptr), true);
 }
 
 JNIEXPORT void JNICALL

@@ -3,6 +3,7 @@ package com.newoether.agora.ui.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
@@ -10,7 +11,9 @@ import com.newoether.agora.ui.icons.LocalModelIcon
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Label
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -18,6 +21,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,13 +56,13 @@ internal fun LocalChatModelEditor(
     var draft by remember(initial?.id) { mutableStateOf(start) }
     val imports = remember(initial?.id) { LocalChatModelImports() }
     var closed by remember { mutableStateOf(false) }
-    var pickingProjector by remember { mutableStateOf<Boolean?>(null) }
-    var importingProjector by remember { mutableStateOf<Boolean?>(null) }
+    var picking by remember { mutableStateOf<LocalChatFileSlot?>(null) }
+    var importing by remember { mutableStateOf<LocalChatFileSlot?>(null) }
     var showGgufError by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<LocalChatModelDraftError?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val busy = pickingProjector != null || importingProjector != null
+    val busy = picking != null || importing != null
 
     DisposableEffect(imports) {
         onDispose {
@@ -78,21 +82,29 @@ internal fun LocalChatModelEditor(
         enabled = !closed,
     )
 
-    fun importFile(uri: Uri, projector: Boolean) {
-        importingProjector = projector
+    fun importFile(uri: Uri, slot: LocalChatFileSlot) {
+        importing = slot
         scope.launch {
             try {
-                val file = importLocalChatGguf(context, uri, projector, imports)
+                val file = importLocalChatGguf(context, uri, slot, imports)
                 if (!closed) {
                     if (file == null) {
                         showGgufError = true
-                    } else if (projector) {
-                        imports.discard(draft.projectorPath)
-                        draft = draft.copy(projectorPath = file.path)
-                        error = null
                     } else {
-                        imports.discard(draft.modelPath)
-                        draft = draft.copy(modelPath = file.path)
+                        draft = when (slot) {
+                            LocalChatFileSlot.MODEL -> {
+                                imports.discard(draft.modelPath)
+                                draft.copy(modelPath = file.path)
+                            }
+                            LocalChatFileSlot.PROJECTOR -> {
+                                imports.discard(draft.projectorPath)
+                                draft.copy(projectorPath = file.path)
+                            }
+                            LocalChatFileSlot.DRAFT -> {
+                                imports.discard(draft.draftModelPath)
+                                draft.copy(draftModelPath = file.path, speculativeDecoding = true)
+                            }
+                        }
                         error = null
                     }
                 }
@@ -102,24 +114,24 @@ internal fun LocalChatModelEditor(
                 DebugLog.e("LocalChatModelEditor", "GGUF import failed", failure)
                 if (!closed) showGgufError = true
             } finally {
-                if (!closed) importingProjector = null
+                if (!closed) importing = null
             }
         }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        val projector = pickingProjector
-        pickingProjector = null
-        if (!closed && projector != null && uri != null) importFile(uri, projector)
+        val slot = picking
+        picking = null
+        if (!closed && slot != null && uri != null) importFile(uri, slot)
     }
-    fun pick(projector: Boolean) {
-        if (closed || pickingProjector != null || importingProjector != null) return
-        pickingProjector = projector
+    fun pick(slot: LocalChatFileSlot) {
+        if (closed || busy) return
+        picking = slot
         picker.launch(arrayOf("*/*"))
     }
 
     fun save() {
-        if (closed || pickingProjector != null || importingProjector != null) return
+        if (closed || busy) return
         error = draft.validate { id ->
             viewModel.modelManager.isLocalModelIdTaken(id, excludeId = initial?.id)
         }
@@ -137,10 +149,12 @@ internal fun LocalChatModelEditor(
                 topP = config.topP,
                 maxTokens = config.maxTokens,
                 mmprojPath = config.mmprojPath,
+                draftModelPath = config.draftModelPath,
+                speculativeDecoding = config.speculativeDecoding,
             )
         }
         // ModelManager now owns these paths; disposal must never unlink a saved model.
-        imports.transfer(config.localFilePath, config.mmprojPath)
+        imports.transfer(config.localFilePath, config.mmprojPath, config.draftModelPath)
         leave()
     }
 
@@ -189,9 +203,9 @@ internal fun LocalChatModelEditor(
                                 filePath = draft.modelPath,
                                 description = stringResource(R.string.local_chat_import_desc),
                                 icon = LocalModelIcon,
-                                importing = importingProjector == false,
+                                importing = importing == LocalChatFileSlot.MODEL,
                                 enabled = !busy && !closed,
-                                onClick = { pick(false) },
+                                onClick = { pick(LocalChatFileSlot.MODEL) },
                             )
                         }
                         if (draft.modelPath.isBlank()) add {
@@ -226,13 +240,43 @@ internal fun LocalChatModelEditor(
                             icon = Icons.Rounded.Visibility,
                             emptyIcon = Icons.Rounded.VisibilityOff,
                             importedEffect = stringResource(R.string.local_projector_enabled),
-                            importing = importingProjector == true,
+                            importing = importing == LocalChatFileSlot.PROJECTOR,
                             enabled = !busy && !closed,
-                            onClick = { pick(true) },
+                            onClick = { pick(LocalChatFileSlot.PROJECTOR) },
                             onRemove = {
                                 imports.discard(draft.projectorPath)
                                 update(draft.copy(projectorPath = ""))
                             },
+                        )
+                    }
+                    add {
+                        ModelImportItem(
+                            title = stringResource(R.string.local_draft_model_title),
+                            filePath = draft.draftModelPath,
+                            description = stringResource(R.string.local_draft_model_desc),
+                            icon = Icons.Rounded.FastForward,
+                            importedEffect = stringResource(R.string.local_draft_model_enabled),
+                            importing = importing == LocalChatFileSlot.DRAFT,
+                            enabled = !busy && !closed,
+                            onClick = { pick(LocalChatFileSlot.DRAFT) },
+                            onRemove = {
+                                imports.discard(draft.draftModelPath)
+                                update(draft.copy(draftModelPath = ""))
+                            },
+                        )
+                    }
+                    if (draft.draftModelPath.isNotBlank()) add {
+                        val toggle = { update(draft.copy(speculativeDecoding = !draft.speculativeDecoding)) }
+                        SettingsItem(
+                            headlineContent = { Text(stringResource(R.string.local_speculative_title)) },
+                            supportingContent = { Text(stringResource(R.string.local_speculative_desc)) },
+                            leadingContent = {
+                                Icon(Icons.Rounded.Speed, null, tint = MaterialTheme.colorScheme.primary)
+                            },
+                            trailingContent = {
+                                Switch(checked = draft.speculativeDecoding, onCheckedChange = { toggle() })
+                            },
+                            modifier = Modifier.clickable { toggle() },
                         )
                     }
                 },

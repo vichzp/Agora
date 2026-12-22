@@ -1,6 +1,7 @@
 #pragma once
 
 #include "llama.h"
+#include "ggml-backend.h"
 #include "chat.h"
 #include "mtmd.h"
 #include "llama_prefix_cache.h"
@@ -10,6 +11,8 @@
 #include <vector>
 
 namespace agora::chat {
+
+struct Speculation;  // llama_chat_speculative.h
 
 struct ChatHandle {
     llama_model * model   = nullptr;
@@ -23,6 +26,12 @@ struct ChatHandle {
     std::atomic<bool> cancelled{false};
     std::vector<llama_token> decoded_tokens;
     mtmd_context * mtmd_ctx = nullptr;  // multimodal context (for vision models)
+
+    // How the target context was made, so attaching a drafter can remake it (see
+    // llama_chat_speculative.h), and the device the model runs on (null: CPU).
+    llama_context_params ctx_params{};
+    ggml_backend_dev_t device = nullptr;
+    Speculation * speculation = nullptr;  // optional drafter, owned
 
     // llama.cpp's PEG parser arena can no longer be serialized, so a template result carries
     // a key into this cache instead. Only the few most recent template results stay parseable.

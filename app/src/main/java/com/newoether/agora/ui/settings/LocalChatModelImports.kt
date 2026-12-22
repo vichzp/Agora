@@ -46,13 +46,20 @@ internal class LocalChatModelImports(
 
 internal data class ImportedLocalChatFile(val path: String, val displayName: String)
 
+/** The GGUF files a local chat model can carry, each with its own file-name prefix. */
+internal enum class LocalChatFileSlot(val prefix: String) {
+    MODEL("chat_model"),
+    PROJECTOR("mmproj"),
+    DRAFT("draft_model"),
+}
+
 internal suspend fun importLocalChatGguf(
     context: Context,
     uri: Uri,
-    projector: Boolean,
+    slot: LocalChatFileSlot,
     imports: LocalChatModelImports,
 ): ImportedLocalChatFile? = withContext(Dispatchers.IO) {
-    val prefix = if (projector) "mmproj" else "chat_model"
+    val prefix = slot.prefix
     val dest = File(context.filesDir, "${prefix}_${UUID.randomUUID()}.gguf")
     val name = runCatching {
         context.contentResolver.query(

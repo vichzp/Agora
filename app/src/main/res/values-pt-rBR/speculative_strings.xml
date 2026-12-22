@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_draft_model_title">Modelo rascunho</string>
+    <string name="local_draft_model_desc">Opcional: importe um GGUF rascunho (DFlash, MTP ou um modelo pequeno com o mesmo vocabulário) para acelerar as respostas de texto</string>
+    <string name="local_draft_model_enabled">Decodificação especulativa disponível</string>
+    <string name="local_speculative_title">Decodificação especulativa</string>
+    <string name="local_speculative_desc">Usar o modelo rascunho nas respostas de texto. Desative para comparar a velocidade ou economizar memória</string>
+    <string name="local_draft_with_label">Rascunho: %1$s, %2$s tokens por passada</string>
+    <string name="local_draft_off_with_label">Rascunho: desativado (%1$s)</string>
+</resources>

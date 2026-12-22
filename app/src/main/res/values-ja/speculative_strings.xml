@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_draft_model_title">ドラフトモデル</string>
+    <string name="local_draft_model_desc">任意：テキスト応答を高速化するドラフト GGUF（DFlash、MTP、または同じ語彙の小型モデル）をインポート</string>
+    <string name="local_draft_model_enabled">投機的デコードを利用可能</string>
+    <string name="local_speculative_title">投機的デコード</string>
+    <string name="local_speculative_desc">テキスト応答にドラフトモデルを使用します。速度の比較やメモリ節約のためにオフにできます</string>
+    <string name="local_draft_with_label">ドラフト：%1$s、1 回あたり %2$s トークン</string>
+    <string name="local_draft_off_with_label">ドラフト：オフ（%1$s）</string>
+</resources>

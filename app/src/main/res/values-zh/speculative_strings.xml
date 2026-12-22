@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_draft_model_title">草稿模型</string>
+    <string name="local_draft_model_desc">可选：导入草稿 GGUF（DFlash、MTP 或词表相同的小模型）以加快文本回复</string>
+    <string name="local_draft_model_enabled">可使用推测解码</string>
+    <string name="local_speculative_title">推测解码</string>
+    <string name="local_speculative_desc">文本回复时使用草稿模型。关闭以比较速度或节省内存</string>
+    <string name="local_draft_with_label">草稿：%1$s，每轮 %2$s 个令牌</string>
+    <string name="local_draft_off_with_label">草稿：已关闭（%1$s）</string>
+</resources>

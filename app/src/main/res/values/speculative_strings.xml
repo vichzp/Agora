@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_draft_model_title">Draft Model</string>
+    <string name="local_draft_model_desc">Optional: import a drafter GGUF (DFlash, MTP or a small model with the same vocabulary) to speed up text replies</string>
+    <string name="local_draft_model_enabled">Speculative decoding available</string>
+    <string name="local_speculative_title">Speculative decoding</string>
+    <string name="local_speculative_desc">Use the draft model for text replies. Turn off to compare speed or save memory</string>
+    <string name="local_draft_with_label">Drafter: %1$s, %2$s tokens per pass</string>
+    <string name="local_draft_off_with_label">Drafter: off (%1$s)</string>
+</resources>

@@ -87,6 +87,11 @@ sealed class StreamEvent {
         val promptCachedTokens: Int,
         val promptMs: Long,
         val firstTokenMs: Long?,
+        /** Speculative decoding: drafter kind, target passes, drafted and accepted tokens. */
+        val draft: String? = null,
+        val draftPasses: Int = 0,
+        val draftedTokens: Int = 0,
+        val acceptedTokens: Int = 0,
     ) : StreamEvent()
 }
 

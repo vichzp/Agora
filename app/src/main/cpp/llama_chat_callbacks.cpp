@@ -83,6 +83,8 @@ bool init_callbacks(JNIEnv * env, jobject callback, NativeChatCallbacks & method
         methods.clazz, "onPrefill", "(Ljava/lang/String;IIJ)V"
     );
     if (!methods.on_prefill && env->ExceptionCheck()) env->ExceptionClear();
+    methods.on_draft = env->GetMethodID(methods.clazz, "onDraft", "(Ljava/lang/String;III)V");
+    if (!methods.on_draft && env->ExceptionCheck()) env->ExceptionClear();
     if (methods.on_text && methods.on_thought && methods.on_tool_call &&
         methods.on_tool_calls_complete && methods.on_done && methods.on_error) return true;
     if (env->ExceptionCheck()) env->ExceptionClear();
@@ -128,6 +130,25 @@ void report_prefill(
         static_cast<jlong>(prefill_ms)
     );
     env->DeleteLocalRef(jbackend);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+}
+
+void report_draft(
+    JNIEnv * env,
+    jobject callback,
+    NativeChatCallbacks & methods,
+    const std::string & label,
+    int32_t passes,
+    int32_t drafted,
+    int32_t accepted
+) {
+    if (!methods.on_draft) return;
+    jstring jlabel = env->NewStringUTF(label.c_str());
+    env->CallVoidMethod(
+        callback, methods.on_draft, jlabel, static_cast<jint>(passes),
+        static_cast<jint>(drafted), static_cast<jint>(accepted)
+    );
+    env->DeleteLocalRef(jlabel);
     if (env->ExceptionCheck()) env->ExceptionClear();
 }
 
