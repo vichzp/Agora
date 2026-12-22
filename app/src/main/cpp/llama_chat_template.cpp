@@ -248,6 +248,10 @@ Java_com_newoether_agora_api_LlamaChatEngine_nativeChatApplyTemplate(
     inputs.add_generation_prompt =
         env->GetBooleanField(request, add_generation_field) == JNI_TRUE;
     inputs.enable_thinking = env->GetBooleanField(request, thinking_field) == JNI_TRUE;
+    // Separate reasoning from the answer; with NONE it stays in the content. Each template
+    // handler supplies its own markers (<think>, Gemma 4's <|channel>thought, ...); any value
+    // other than NONE only switches extraction on, and AUTO is the one llama.cpp recommends.
+    inputs.reasoning_format = COMMON_REASONING_FORMAT_AUTO;
     inputs.tool_choice = COMMON_CHAT_TOOL_CHOICE_AUTO;
     inputs.parallel_tool_calls = true;
     inputs.use_jinja = true;
