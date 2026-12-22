@@ -118,7 +118,9 @@ bool read_template_metadata(
         read_string_field(env, template_result, result_class, "grammar", metadata.grammar) &&
         read_string_field(
             env, template_result, result_class, "generationPrompt", metadata.generation_prompt
-        );
+        ) &&
+        // The key into ChatHandle's template cache (the parser and the prompt-cache boundaries).
+        read_string_field(env, template_result, result_class, "parser", metadata.parser);
     jfieldID lazy_field = env->GetFieldID(result_class, "grammarLazy", "Z");
     jfieldID format_field = env->GetFieldID(result_class, "format", "I");
     jfieldID triggers_field = env->GetFieldID(
