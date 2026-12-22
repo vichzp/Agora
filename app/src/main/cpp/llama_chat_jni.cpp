@@ -79,10 +79,10 @@ static ggml_backend_dev_t find_accelerator(const std::string & name) {
 // Why the OpenCL GPU should not run this model, or empty when it should. Measured on Adreno 825
 // (Snapdragon 8s Gen 4) with llama.cpp b11976: dense Q4_0/Q4_K models process prompts 2.5-3x
 // faster on the GPU with generation within about 10%. IQ quants lack fast GPU kernels (IQ4_XS has
-// none: every layer falls back with copies). Mixture-of-experts models went to the CPU until
-// llama.cpp added coopmat MoE kernels (Q4_0/Q4_1/Q4_K/Q5_x/Q6_K/MXFP4, b12826); they now follow
-// the same weight-type rule. Allows a few odd tensors, since some mixes keep single tensors at
-// another type.
+// none: every layer falls back with copies). Mixture-of-experts models stay on the CPU: with
+// b13588 the GPU decoded LFM2.5-8B-A1B and Ling-3.0-tiny at 35-75% of the CPU's speed, in Q4_0
+// and Q4_K_M alike, and prefill gained little or lost. Allows a few odd tensors, since some mixes
+// keep single tensors at another type.
 static std::string opencl_skip_reason(const char * path) {
     gguf_init_params params{/*no_alloc =*/ true, /*ctx =*/ nullptr};
     gguf_context * gguf = gguf_init_from_file(path, params);
@@ -91,6 +91,10 @@ static std::string opencl_skip_reason(const char * path) {
     int64_t unsupported = 0;
     for (int64_t i = 0; i < gguf_get_n_tensors(gguf); ++i) {
         const std::string name = gguf_get_tensor_name(gguf, i);
+        if (name.find("_exps.") != std::string::npos) {
+            gguf_free(gguf);
+            return "MoE runs faster on CPU";
+        }
         if (name.rfind("blk.", 0) != 0 || name.size() < 7 ||
             name.compare(name.size() - 7, 7, ".weight") != 0) continue;
         const ggml_type type = gguf_get_tensor_type(gguf, i);
